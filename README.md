@@ -4,9 +4,9 @@ Kite x402 Testkit is a command-line acceptance tool for Kite x402 services. Use 
 
 ## Kite ecosystem integration
 
-The checker validates the payment terms advertised by Kite x402 services: x402 v2, the `exact` scheme, Kite mainnet (`eip155:2366`) or testnet (`eip155:2368`), the network's settlement asset, and its EIP-712 domain. The chain and asset constants are defined in `src/kite.ts`; challenge decoding and validation are in `src/challenge.ts`. The documented Kite testnet payment exercises the same terms with a live Pieverse facilitator.
+The checker validates the payment terms advertised by Kite x402 services: x402 v2, the `exact` scheme, Kite mainnet (`eip155:2366`) or testnet (`eip155:2368`), the network's settlement asset, and its EIP-712 domain. The chain and asset constants are defined in `src/kite.ts`; challenge decoding and validation are in `src/challenge.ts`.
 
-The simulation exercises a Kite testnet offer using a synthetic payment payload. JSON reports label this evidence `simulation`. Receipt verification checks the chain ID, confirmations, and a matching pieUSD transfer on Kite testnet. See the [testnet walkthrough](docs/TESTNET.md) for an example and the steps to verify a transaction from an external payer such as `kx402`.
+The simulation exercises a Kite testnet offer using a synthetic payment payload. JSON reports label this evidence `simulation`. Receipt verification checks the chain ID, confirmations, and a matching pieUSD transfer on Kite testnet. See the [testnet walkthrough](docs/TESTNET.md) for a reproducible receipt check using only public transaction details and Kite RPC.
 
 ## Requirements
 
@@ -77,28 +77,22 @@ When `--network` is omitted, at least one valid Kite mainnet or testnet offer mu
 
 ## Simulate a payment flow
 
-CI runs the official Kite TypeScript + Express and Go + Gin templates first. The community Axum and Hono runs start once both official results are available. The pinned revisions and build commands are in [.github/workflows/simulation.yml](.github/workflows/simulation.yml). CI applies the [Gin payment boundary patch](patches/kite-go-gin-payment-boundary.patch) to the pinned official source before compiling it. To reproduce that build from the Testkit checkout, set `KITE_SERVICES` to a clean checkout of the pinned revision and run:
+The external gateway matrix in CI runs the official TypeScript + Express and Go + Gin templates from `gokite-ai/kite-x402-services`. The pinned revision and build commands are in [.github/workflows/simulation.yml](.github/workflows/simulation.yml). CI applies the [Gin payment boundary patch](patches/kite-go-gin-payment-boundary.patch) to the pinned official source before compiling it. To reproduce both builds from the Testkit checkout, set `KITE_SERVICES` to the absolute path of a clean checkout of the pinned revision and run:
 
 ```sh
+npm run build
+(cd "$KITE_SERVICES/templates/typescript-express" && npm ci && npm run build)
 git -C "$KITE_SERVICES" apply "$PWD/patches/kite-go-gin-payment-boundary.patch"
 (cd "$KITE_SERVICES/templates/go-gin" && go build -mod=readonly -o kite-x402-gin .)
-```
-
-```sh
-node dist/src/cli.js simulate --suite examples/scenarios/core.json -- \
-  node /absolute/path/to/kite-x402-services/templates/typescript-express/dist/index.js
 
 node dist/src/cli.js simulate --suite examples/scenarios/core.json -- \
-  /absolute/path/to/kite-x402-services/templates/go-gin/kite-x402-gin
-
-node dist/src/cli.js simulate --suite examples/scenarios/core.json -- \
-  /absolute/path/to/kite-x402-axum/target/debug/kite-x402-service
+  node "$KITE_SERVICES/templates/typescript-express/dist/index.js"
 
 node dist/src/cli.js simulate --suite examples/scenarios/core.json --format junit -- \
-  bun /absolute/path/to/kite-x402-hono/src/cli.ts > simulation.xml
+  "$KITE_SERVICES/templates/go-gin/kite-x402-gin" > simulation.xml
 ```
 
-The core suite checks successful delivery, an upstream HTTP error, verification refusal, and settlement refusal. Axum and Hono also run `examples/scenarios/upstream-timeout.json`, which requires a configurable upstream deadline. Both suites check the HTTP result and exact call sequence. The fixtures use local HTTP and need no keys or funds. CI downloads the toolchains and dependencies before running the simulations.
+The core suite checks successful delivery, an upstream HTTP error, verification refusal, and settlement refusal. Each case checks the HTTP result and exact call sequence. The fixtures use local HTTP and need no keys or funds. CI downloads the toolchains and dependencies before running the simulations.
 
 ## Check exit codes and report
 
@@ -110,7 +104,7 @@ The `check` JSON output uses `schemaVersion: 1`, stable reason codes, sanitized 
 
 ## Recheck a settled testnet payment
 
-See the [controlled payment example](docs/TESTNET.md) for the read-only `verify-receipt` command and expected output. The sample records a `0.001 pieUSD` payment that delivered HTTP 200 through Axum. The CLI can recheck the recorded transfer without a wallet or a new payment.
+See the [controlled payment example](docs/TESTNET.md) for the read-only `verify-receipt` command and expected output. The sample records a historical `0.001 pieUSD` transfer. The CLI can recheck it without a wallet or a new payment.
 
 ## Test and CI
 

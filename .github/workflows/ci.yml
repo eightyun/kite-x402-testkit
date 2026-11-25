@@ -33,14 +33,3 @@ jobs:
     uses: ./.github/workflows/simulation.yml
     with:
       gateway: ${{ matrix.gateway }}
-
-  community:
-    needs: official
-    if: ${{ !cancelled() }}
-    strategy:
-      fail-fast: false
-      matrix:
-        gateway: [axum, hono]
-    uses: ./.github/workflows/simulation.yml
-    with:
-      gateway: ${{ matrix.gateway }}
