@@ -1,5 +1,4 @@
-import { constants } from "node:fs";
-import { open } from "node:fs/promises";
+import { readJson } from "./read-json.js";
 import {
   expectedCalls,
   isExpectedStatus,
@@ -61,50 +60,29 @@ function isScenario(value: unknown): value is ScenarioResult {
 export async function loadSimulationReport(
   path: string,
 ): Promise<Map<string, ScenarioResult>> {
-  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
-  try {
-    const info = await file.stat();
-    if (!info.isFile() || info.size > reportLimit)
-      throw new Error("invalid_report");
-    const buffer = Buffer.alloc(reportLimit + 1);
-    let length = 0;
-    while (length < buffer.length) {
-      const { bytesRead } = await file.read(
-        buffer,
-        length,
-        buffer.length - length,
-        length,
-      );
-      if (bytesRead === 0) break;
-      length += bytesRead;
-    }
-    if (length > reportLimit) throw new Error("invalid_report");
-    const value: unknown = JSON.parse(buffer.toString("utf8", 0, length));
-    if (
-      !isRecord(value) ||
-      value.schemaVersion !== 1 ||
-      value.evidence !== "simulation" ||
-      !Array.isArray(value.scenarios) ||
-      value.scenarios.length === 0 ||
-      value.scenarios.length > 20
-    )
-      throw new Error("invalid_report");
+  const value = await readJson(path, reportLimit);
+  if (
+    !isRecord(value) ||
+    value.schemaVersion !== 1 ||
+    value.evidence !== "simulation" ||
+    !Array.isArray(value.scenarios) ||
+    value.scenarios.length === 0 ||
+    value.scenarios.length > 20
+  )
+    throw new Error("invalid_report");
 
-    const scenarios = new Map<string, ScenarioResult>();
-    for (const scenario of value.scenarios as unknown[]) {
-      if (!isScenario(scenario) || scenarios.has(scenario.id))
-        throw new Error("invalid_report");
-      scenarios.set(scenario.id, scenario);
-    }
-    const passed = [...scenarios.values()].every(
-      (scenario) => scenario.status === "passed",
-    );
-    if (value.status !== (passed ? "passed" : "failed"))
+  const scenarios = new Map<string, ScenarioResult>();
+  for (const scenario of value.scenarios as unknown[]) {
+    if (!isScenario(scenario) || scenarios.has(scenario.id))
       throw new Error("invalid_report");
-    return scenarios;
-  } finally {
-    await file.close();
+    scenarios.set(scenario.id, scenario);
   }
+  const passed = [...scenarios.values()].every(
+    (scenario) => scenario.status === "passed",
+  );
+  if (value.status !== (passed ? "passed" : "failed"))
+    throw new Error("invalid_report");
+  return scenarios;
 }
 
 interface Difference {

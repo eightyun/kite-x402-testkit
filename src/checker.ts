@@ -15,7 +15,7 @@ export interface CheckOptions {
   timeoutMs?: number;
 }
 
-function validateUrl(value: string): URL {
+export function validateUrl(value: string): URL {
   let url: URL;
   try {
     url = new URL(value);

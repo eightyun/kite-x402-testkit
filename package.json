@@ -18,6 +18,7 @@
     "docs/CLI.md",
     "docs/TESTNET.md",
     "examples/scenarios",
+    "examples/deployment.json",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"

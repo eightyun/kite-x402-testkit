@@ -33,6 +33,18 @@ Stable reason codes include `passed`, `invalid_input`, `request_timeout`, `trans
 - `1`: endpoint response failed validation
 - `2`: invocation or input error
 
+## `check-deployment`
+
+```sh
+kite-x402-testkit check-deployment --origin https://staging.example.com --config examples/deployment.json
+```
+
+Check a deployed service's public quotes with one unauthenticated GET per route. The configuration is a local JSON file containing `schemaVersion: 1`, a shared Kite `network` (`eip155:2366` or `eip155:2368`), and 1–20 `routes`. Each route has a unique literal `path`, an expected EVM receiver `payTo`, and a positive integer string `amount` in atomic units. See [the example configuration](../examples/deployment.json).
+
+Supply a trusted HTTPS origin with no path, credentials, query, or fragment. HTTP is supported on loopback. Route paths accept unreserved ASCII URL characters and slashes. Dot segments, parameters, and query strings are excluded. The complete file is validated before requests start. The command then checks the routes in order, with the same ten-second request deadline and offer matching rules as `check`. A route passes when a single valid Kite offer matches all its expected terms.
+
+The JSON report uses `schemaVersion: 1` and `evidence: "deployment_challenges"`. It contains counts and each route's expected terms and standard `check` report. Save stdout as a CI artifact to diagnose deployment failures. Exit `0` means all routes passed, `1` means at least one route failed, and `2` means the invocation or configuration is invalid.
+
 ## `simulate`
 
 ```sh

@@ -1,6 +1,6 @@
 # Kite x402 Testkit
 
-Kite x402 Testkit is a command-line acceptance tool for Kite x402 services. Use `check` to validate a service's unpaid x402 v2 challenge. Use `simulate` to exercise a local gateway's verification, upstream delivery, and settlement flow with controlled fixtures. Use `verify-receipt` to check a known Kite testnet transaction against expected payment terms. Use `compare` to compare a candidate simulation with a passing release baseline. The commands report results for CI.
+Kite x402 Testkit is a command-line acceptance tool for Kite x402 services. Use `check` to validate a service's unpaid x402 v2 challenge. Use `simulate` to exercise a local gateway's verification, upstream delivery, and settlement flow with controlled fixtures. Use `verify-receipt` to check a known Kite testnet transaction against expected payment terms. Use `compare` to compare a candidate simulation with a passing release baseline. Use `check-deployment` to validate the live quotes across a deployed service's routes. The commands report results for CI.
 
 ## Kite ecosystem integration
 
@@ -74,6 +74,17 @@ Available options:
 | `--format <text\|json>` | No       | Output format, default `text`                                 |
 
 When `--network` is omitted, at least one valid Kite mainnet or testnet offer must be present. Optional asset, payee, and amount expectations are checked against the same offer. Amounts are integer token units, not human-readable USD values.
+
+## Check deployed quotes before promotion
+
+Keep the [expected quotes](examples/deployment.json) with your release configuration. After deploying to staging, check the routes through the same origin that clients use.
+
+```sh
+kite-x402-testkit check-deployment \
+  --origin https://staging.example.com --config ./deployment.json > deployment-report.json
+```
+
+The exit code lets a release job stop promotion when a deployed route fails. The report shows the expected terms, observed offers and failure reason for each route. See the [CLI reference](docs/CLI.md#check-deployment) for the file format and limits.
 
 ## Simulate a payment flow
 

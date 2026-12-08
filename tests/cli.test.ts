@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import type { ScenarioResult, SimulationReport } from "../src/simulation.js";
-import { startFixture, stopFixture } from "./helpers.js";
+import {
+  encodeChallenge,
+  kiteChallenge,
+  startFixture,
+  stopFixture,
+} from "./helpers.js";
 
 const cliPath = fileURLToPath(new URL("../src/cli.js", import.meta.url));
 
@@ -255,4 +261,139 @@ test("compare rejects release regressions and incomparable simulation reports", 
     assert.equal(result.code, 2);
     assert.match(result.stderr, /Every baseline scenario must have passed/);
   });
+});
+
+test("check-deployment validates all configured routes against the deployed quotes", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "testkit-deployment-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const config = join(directory, "routes.json");
+  const observed: Array<{
+    path: string | undefined;
+    method: string | undefined;
+    signature: string | string[] | undefined;
+  }> = [];
+  const server = createServer((request, response) => {
+    observed.push({
+      path: request.url,
+      method: request.method,
+      signature: request.headers["payment-signature"],
+    });
+    if (request.url === "/v1/redirect") {
+      response.writeHead(302, { location: "/v1/redirect-target" }).end();
+      return;
+    }
+    const network =
+      request.url === "/v1/wrong-chain" ? "eip155:2366" : "eip155:2368";
+    response
+      .writeHead(402, {
+        "payment-required": encodeChallenge(kiteChallenge(network)),
+      })
+      .end();
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  t.after(() => stopFixture(server));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+
+  const route = {
+    path: "/v1/valid",
+    payTo: "0x1234567890123456789012345678901234567890",
+    amount: "1000000000000000",
+  };
+  const save = (routes: Array<typeof route>) =>
+    writeFile(
+      config,
+      JSON.stringify({ schemaVersion: 1, network: "eip155:2368", routes }),
+    );
+  const run = () =>
+    runCli([
+      "check-deployment",
+      "--origin",
+      `http://127.0.0.1:${address.port}`,
+      "--config",
+      config,
+    ]);
+
+  await t.test("passes when every deployed quote matches", async () => {
+    await save([route, { ...route, path: "/v1/also-valid" }]);
+    const result = await run();
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout).summary, {
+      passed: 2,
+      failed: 0,
+    });
+  });
+
+  await t.test(
+    "reports all mismatches and does not send payment or follow redirects",
+    async () => {
+      observed.length = 0;
+      await save([
+        { ...route, path: "/v1/wrong-price", amount: "2000000000000000" },
+        route,
+        { ...route, path: "/v1/wrong-chain" },
+        {
+          ...route,
+          path: "/v1/wrong-recipient",
+          payTo: "0x1111111111111111111111111111111111111111",
+        },
+        { ...route, path: "/v1/redirect" },
+      ]);
+      const result = await run();
+      assert.equal(result.code, 1, result.stderr);
+      const report = JSON.parse(result.stdout);
+      assert.deepEqual(report.summary, { passed: 1, failed: 4 });
+      assert.deepEqual(
+        report.routes.map(
+          (row: { path: string; report: { reasonCode: string } }) => [
+            row.path,
+            row.report.reasonCode,
+          ],
+        ),
+        [
+          ["/v1/wrong-price", "expectation_mismatch"],
+          ["/v1/valid", "passed"],
+          ["/v1/wrong-chain", "no_kite_offer"],
+          ["/v1/wrong-recipient", "expectation_mismatch"],
+          ["/v1/redirect", "unexpected_http_status"],
+        ],
+      );
+      assert.deepEqual(
+        observed,
+        [
+          "/v1/wrong-price",
+          "/v1/valid",
+          "/v1/wrong-chain",
+          "/v1/wrong-recipient",
+          "/v1/redirect",
+        ].map((path) => ({ path, method: "GET", signature: undefined })),
+      );
+    },
+  );
+
+  await t.test(
+    "rejects malformed routes before contacting any endpoint",
+    async () => {
+      observed.length = 0;
+      for (const path of [
+        "//example.com",
+        "/v1/../escape",
+        "/v1/check?token=secret",
+        route.path,
+      ]) {
+        await save([route, { ...route, path }]);
+        const result = await run();
+        assert.equal(result.code, 2);
+        assert.equal(result.stdout, "");
+        assert.match(
+          result.stderr,
+          /invalid deployment origin or configuration/,
+        );
+      }
+      assert.deepEqual(observed, []);
+    },
+  );
 });

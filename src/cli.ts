@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { checkEndpoint, type CheckOptions } from "./checker.js";
 import { compareReports, loadSimulationReport } from "./compare.js";
+import { checkDeployment, loadDeployment } from "./deployment.js";
 import { formatReceipt, verifyReceipt } from "./receipt.js";
 import { formatText } from "./report.js";
 import { loadSuite, type Suite } from "./scenarios.js";
@@ -11,6 +12,7 @@ const HELP = `Kite x402 Testkit
 
 Usage:
   kite-x402-testkit check --url <url> [options]
+  kite-x402-testkit check-deployment --origin <url> --config <file>
   kite-x402-testkit simulate --suite <file> [--format json|junit] -- <gateway> [args...]
   kite-x402-testkit verify-receipt --tx <hash> --payer <address> --pay-to <address> --amount <integer> [options]
   kite-x402-testkit compare --baseline <file> --candidate <file>
@@ -89,6 +91,27 @@ function parseArgs(args: string[]): {
     },
     format,
   };
+}
+
+async function deployment(args: string[]): Promise<void> {
+  let config: Awaited<ReturnType<typeof loadDeployment>>;
+  try {
+    const values = readOptions(args, new Set(["--origin", "--config"]));
+    const origin = values.get("--origin");
+    const path = values.get("--config");
+    if (!origin || !path) throw new Error("invalid_input");
+    config = await loadDeployment(path, origin);
+  } catch {
+    process.stderr.write(
+      "Error: invalid deployment origin or configuration. See check-deployment --help.\n",
+    );
+    process.exitCode = 2;
+    return;
+  }
+
+  const report = await checkDeployment(config);
+  process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  if (report.status === "failed") process.exitCode = 1;
 }
 
 async function simulate(
@@ -275,6 +298,10 @@ async function main(): Promise<void> {
   }
   if (args[0] === "simulate") {
     await simulate(flags, separator === -1 ? [] : args.slice(separator + 1));
+    return;
+  }
+  if (args[0] === "check-deployment") {
+    await deployment(args.slice(1));
     return;
   }
   if (args[0] === "compare") {
