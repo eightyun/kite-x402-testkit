@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "evidence": "simulation",
+  "status": "passed",
+  "scenarios": [
+    {
+      "id": "paid-success",
+      "mode": "success",
+      "status": "passed",
+      "reasonCode": "passed",
+      "expectedHttpStatus": 200,
+      "httpStatus": 200,
+      "expectedCalls": ["verify", "upstream", "settle"],
+      "calls": ["verify", "upstream", "settle"]
+    },
+    {
+      "id": "upstream-failure",
+      "mode": "upstream-error",
+      "status": "passed",
+      "reasonCode": "passed",
+      "expectedHttpStatus": 503,
+      "httpStatus": 503,
+      "expectedCalls": ["verify", "upstream"],
+      "calls": ["verify", "upstream"]
+    },
+    {
+      "id": "verify-refusal",
+      "mode": "verify-rejected",
+      "status": "passed",
+      "reasonCode": "passed",
+      "expectedHttpStatus": 402,
+      "httpStatus": 402,
+      "expectedCalls": ["verify"],
+      "calls": ["verify"]
+    },
+    {
+      "id": "settle-refusal",
+      "mode": "settle-rejected",
+      "status": "passed",
+      "reasonCode": "passed",
+      "expectedHttpStatus": 402,
+      "httpStatus": 402,
+      "expectedCalls": ["verify", "upstream", "settle"],
+      "calls": ["verify", "upstream", "settle"]
+    }
+  ]
+}

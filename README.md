@@ -104,6 +104,8 @@ npm start -- compare --baseline baseline.json --candidate candidate.json
 
 The command identifies failed scenarios and changes in observed HTTP status. A nonzero exit lets CI block the candidate or surface an invalid comparison. See the [CLI reference](docs/CLI.md#compare) for the report and exit codes.
 
+Testkit CI compares each official template against its checked-in passing report in [`.github/baselines`](.github/baselines). The Express and Gin jobs upload the candidate JSON, the comparison JSON when the reports can be compared, and the JUnit report. When an intentional template or suite change affects the baseline, review the old and new reports and update the corresponding baseline in the same pull request. Generate the replacement with `simulate --suite examples/scenarios/core.json --format json` and the corresponding template command above. Format the updated JSON with Prettier before committing it.
+
 ## Check exit codes and report
 
 - `0`: all checks passed

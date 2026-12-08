@@ -55,10 +55,29 @@ jobs:
             gin) gateway=("$PWD/gateway/templates/go-gin/kite-x402-gin") ;;
             *) exit 2 ;;
           esac
-          node dist/src/cli.js simulate --suite examples/scenarios/core.json --format junit -- \
-            "${gateway[@]}" > simulation.xml
+          node dist/src/cli.js simulate --suite examples/scenarios/core.json --format json -- \
+            "${gateway[@]}" > simulation.json
+      - name: Compare with the approved template baseline
+        if: ${{ !cancelled() && hashFiles('simulation.json') != '' }}
+        env:
+          GATEWAY: ${{ inputs.gateway }}
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from "node:fs";
+          import { formatJUnit } from "./dist/src/simulation-report.js";
+
+          const report = JSON.parse(readFileSync("simulation.json", "utf8"));
+          writeFileSync("simulation.xml", formatJUnit(report) + "\n");
+          NODE
+          node dist/src/cli.js compare \
+            --baseline ".github/baselines/$GATEWAY.json" \
+            --candidate simulation.json | tee comparison.json
       - uses: actions/upload-artifact@v4
-        if: always() && hashFiles('simulation.xml') != ''
+        if: always() && hashFiles('simulation.json') != ''
         with:
           name: simulation-${{ inputs.gateway }}
-          path: simulation.xml
+          path: |
+            simulation.xml
+            simulation.json
+            comparison.json

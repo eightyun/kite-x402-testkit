@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Compare a candidate gateway simulation with a passing baseline and report release regressions from local JSON files.
+- Check the official Express and Gin simulations against reviewed baselines in CI and upload the JSON comparison alongside JUnit.
 - Limit the external gateway CI matrix and integration examples to the official Kite Express and Gin templates.
 - Document testnet evidence verification using public transaction details and Kite RPC.
 
