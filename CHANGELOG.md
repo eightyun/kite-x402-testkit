@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reconcile a bounded merchant request export against Kite testnet settlement receipts.
 - Add a deployment check that verifies expected Kite x402 terms across public GET routes and reports mismatches for release automation.
 - Compare a candidate gateway simulation with a passing baseline and report release regressions from local JSON files.
 - Check the official Express and Gin simulations against reviewed baselines in CI and upload the JSON comparison alongside JUnit.

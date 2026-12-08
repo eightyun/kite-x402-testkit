@@ -83,6 +83,20 @@ The command reads two local JSON reports of up to 64 KiB each. It matches scenar
 | `1`  | A candidate scenario failed or changed its observed HTTP status.                    |
 | `2`  | Input is invalid, the baseline failed, or the reports describe different scenarios. |
 
+## `reconcile`
+
+```sh
+kite-x402-testkit reconcile --records payment-records.json --format json
+```
+
+Reconcile a JSON export of up to 20 merchant request records against Kite testnet pieUSD receipts. Use [the sample file](../examples/payment-records.json) as a starting point. The top-level object contains `schemaVersion: 1`, `network: "eip155:2368"` and a nonempty `requests` array. Each request has a unique `requestId`, a `transactionHash` from the payment response or merchant log (or `null` when the reference was not recorded), and the expected `payer`, `payTo` and integer `amount` in atomic token units. Duplicate request IDs, transaction hashes, or extra fields are rejected before any RPC request.
+
+The command verifies records in groups of at most four. Each referenced transaction uses the same chain, transfer, and confirmation checks as `verify-receipt`. A missing transaction hash is reported as `missing_reference`; it does not prove that the request was unpaid. An RPC result without a conclusive receipt stays `inconclusive`.
+
+The JSON report uses `schemaVersion: 1` and `evidence: "merchant_settlement_reconciliation"`. The summary counts verified, missing-reference, failed, and inconclusive rows. Exit `0` means all supplied transaction references were verified. Exit `1` reports missing references or receipt mismatches. Exit `2` reports invalid input. Exit `3` means at least one RPC result needs a later check.
+
+This initial implementation links merchant requests to supplied transaction references. It does not scan all transfers to a wallet or discover payments absent from the merchant export.
+
 ## `verify-receipt`
 
 ```sh

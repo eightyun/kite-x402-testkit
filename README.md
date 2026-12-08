@@ -1,6 +1,6 @@
 # Kite x402 Testkit
 
-Kite x402 Testkit is a command-line acceptance tool for Kite x402 services. Use `check` to validate a service's unpaid x402 v2 challenge. Use `simulate` to exercise a local gateway's verification, upstream delivery, and settlement flow with controlled fixtures. Use `verify-receipt` to check a known Kite testnet transaction against expected payment terms. Use `compare` to compare a candidate simulation with a passing release baseline. Use `check-deployment` to validate the live quotes across a deployed service's routes. The commands report results for CI.
+Kite x402 Testkit is a command-line acceptance tool for Kite x402 services. Use `check` to validate a service's unpaid x402 v2 challenge. Use `simulate` to exercise a local gateway's verification, upstream delivery, and settlement flow with controlled fixtures. Use `verify-receipt` to check a known Kite testnet transaction against expected payment terms. Use `compare` to compare a candidate simulation with a passing release baseline. Use `check-deployment` to validate the live quotes across a deployed service's routes. Use `reconcile` to match merchant request records to their Kite testnet settlement receipts. The commands report results for CI.
 
 ## Kite ecosystem integration
 
@@ -124,6 +124,16 @@ Testkit CI compares each official template against its checked-in passing report
 - `2`: invalid CLI input or invocation
 
 The `check` JSON output uses `schemaVersion: 1`, stable reason codes, sanitized target information, and the observed payment terms. It omits query strings, response bodies, authorization headers, cookies, and raw payment headers. The report does not contain secrets from the request because the CLI does not send any credentials.
+
+## Reconcile merchant settlement records
+
+Prepare a JSON export with one record per paid request. Start from the [sample records](examples/payment-records.json). Include the transaction hash from the payment response or merchant settlement log, plus the payer, receiver, and token amount.
+
+```sh
+kite-x402-testkit reconcile --records ./payment-records.json --format json
+```
+
+The report distinguishes verified settlements, missing transaction references, mismatched receipts, and RPC results that need another check. It never interprets a missing hash as proof that no payment occurred. See the [input format and limits](docs/CLI.md#reconcile).
 
 ## Recheck a settled testnet payment
 

@@ -19,6 +19,7 @@
     "docs/TESTNET.md",
     "examples/scenarios",
     "examples/deployment.json",
+    "examples/payment-records.json",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"

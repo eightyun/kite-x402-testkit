@@ -2,6 +2,7 @@
 import { checkEndpoint, type CheckOptions } from "./checker.js";
 import { compareReports, loadSimulationReport } from "./compare.js";
 import { checkDeployment, loadDeployment } from "./deployment.js";
+import { loadPaymentRecords, reconcileRecords } from "./reconcile.js";
 import { formatReceipt, verifyReceipt } from "./receipt.js";
 import { formatText } from "./report.js";
 import { loadSuite, type Suite } from "./scenarios.js";
@@ -14,8 +15,16 @@ Usage:
   kite-x402-testkit check --url <url> [options]
   kite-x402-testkit check-deployment --origin <url> --config <file>
   kite-x402-testkit simulate --suite <file> [--format json|junit] -- <gateway> [args...]
+  kite-x402-testkit reconcile --records <file> [options]
   kite-x402-testkit verify-receipt --tx <hash> --payer <address> --pay-to <address> --amount <integer> [options]
   kite-x402-testkit compare --baseline <file> --candidate <file>
+
+Reconciliation options:
+  --records <file>          Merchant request records JSON
+  --rpc-url <url>           Kite testnet RPC override
+  --confirmations <n>       Minimum confirmations, including the mined block (default 2)
+  --timeout-ms <n>          Total RPC deadline from 100 to 30000 (default 10000)
+  --format json             Write a JSON report (default)
 
 Receipt options:
   --rpc-url <url>            Kite testnet RPC override
@@ -222,6 +231,51 @@ async function compare(args: string[]): Promise<void> {
   }
 }
 
+async function reconcile(args: string[]): Promise<void> {
+  try {
+    const values = readOptions(
+      args,
+      new Set([
+        "--records",
+        "--rpc-url",
+        "--confirmations",
+        "--timeout-ms",
+        "--format",
+      ]),
+    );
+    const recordsPath = values.get("--records");
+    const confirmationsArg = values.get("--confirmations");
+    const timeoutArg = values.get("--timeout-ms");
+    const format = values.get("--format") ?? "json";
+    if (
+      format !== "json" ||
+      !recordsPath ||
+      [confirmationsArg, timeoutArg].some(
+        (value) => value !== undefined && !/^\d+$/.test(value),
+      )
+    )
+      throw new Error("invalid_input");
+
+    const options = {
+      ...(values.has("--rpc-url") ? { rpcUrl: values.get("--rpc-url")! } : {}),
+      ...(confirmationsArg === undefined
+        ? {}
+        : { confirmations: Number(confirmationsArg) }),
+      ...(timeoutArg === undefined ? {} : { timeoutMs: Number(timeoutArg) }),
+    };
+    const records = await loadPaymentRecords(recordsPath);
+    const report = await reconcileRecords(records, options);
+    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    if (report.status === "failed") process.exitCode = 1;
+    else if (report.status === "inconclusive") process.exitCode = 3;
+  } catch {
+    process.stderr.write(
+      "Error: invalid or unreadable payment records or reconciliation options.\n",
+    );
+    process.exitCode = 2;
+  }
+}
+
 async function receipt(args: string[]): Promise<void> {
   let options: Map<string, string>;
   const invalid = () => {
@@ -306,6 +360,10 @@ async function main(): Promise<void> {
   }
   if (args[0] === "compare") {
     await compare(args.slice(1));
+    return;
+  }
+  if (args[0] === "reconcile") {
+    await reconcile(args.slice(1));
     return;
   }
   if (args[0] === "verify-receipt") {
