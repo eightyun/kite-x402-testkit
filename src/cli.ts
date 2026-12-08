@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { checkEndpoint, type CheckOptions } from "./checker.js";
+import { compareReports, loadSimulationReport } from "./compare.js";
 import { formatReceipt, verifyReceipt } from "./receipt.js";
 import { formatText } from "./report.js";
 import { loadSuite, type Suite } from "./scenarios.js";
@@ -12,6 +13,7 @@ Usage:
   kite-x402-testkit check --url <url> [options]
   kite-x402-testkit simulate --suite <file> [--format json|junit] -- <gateway> [args...]
   kite-x402-testkit verify-receipt --tx <hash> --payer <address> --pay-to <address> --amount <integer> [options]
+  kite-x402-testkit compare --baseline <file> --candidate <file>
 
 Receipt options:
   --rpc-url <url>            Kite testnet RPC override
@@ -159,6 +161,44 @@ async function simulate(
   }
 }
 
+async function compare(args: string[]): Promise<void> {
+  let baselinePath: string | undefined;
+  let candidatePath: string | undefined;
+  try {
+    const options = readOptions(args, new Set(["--baseline", "--candidate"]));
+    baselinePath = options.get("--baseline");
+    candidatePath = options.get("--candidate");
+  } catch {
+    // 无效参数统一返回调用错误。
+  }
+  if (!baselinePath || !candidatePath) {
+    process.stderr.write(
+      "Error: compare requires --baseline and --candidate JSON files.\n",
+    );
+    process.exitCode = 2;
+    return;
+  }
+  try {
+    const [baseline, candidate] = await Promise.all([
+      loadSimulationReport(baselinePath),
+      loadSimulationReport(candidatePath),
+    ]);
+    const report = compareReports(baseline, candidate);
+    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    if (report.status === "failed") process.exitCode = 1;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "";
+    const message =
+      reason === "suite_mismatch"
+        ? "Simulation reports contain different scenario definitions."
+        : reason === "baseline_failed"
+          ? "Every baseline scenario must have passed."
+          : "Invalid or unreadable simulation report.";
+    process.stderr.write(`Error: ${message}\n`);
+    process.exitCode = 2;
+  }
+}
+
 async function receipt(args: string[]): Promise<void> {
   let options: Map<string, string>;
   const invalid = () => {
@@ -235,6 +275,10 @@ async function main(): Promise<void> {
   }
   if (args[0] === "simulate") {
     await simulate(flags, separator === -1 ? [] : args.slice(separator + 1));
+    return;
+  }
+  if (args[0] === "compare") {
+    await compare(args.slice(1));
     return;
   }
   if (args[0] === "verify-receipt") {

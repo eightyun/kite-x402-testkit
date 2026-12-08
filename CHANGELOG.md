@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare a candidate gateway simulation with a passing baseline and report release regressions from local JSON files.
 - Limit the external gateway CI matrix and integration examples to the official Kite Express and Gin templates.
 - Document testnet evidence verification using public transaction details and Kite RPC.
 

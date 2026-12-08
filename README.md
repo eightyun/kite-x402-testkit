@@ -1,6 +1,6 @@
 # Kite x402 Testkit
 
-Kite x402 Testkit is a command-line acceptance tool for Kite x402 services. Use `check` to validate a service's unpaid x402 v2 challenge. Use `simulate` to exercise a local gateway's verification, upstream delivery, and settlement flow with controlled fixtures. Use `verify-receipt` to check a known Kite testnet transaction against expected payment terms. The commands report results for CI.
+Kite x402 Testkit is a command-line acceptance tool for Kite x402 services. Use `check` to validate a service's unpaid x402 v2 challenge. Use `simulate` to exercise a local gateway's verification, upstream delivery, and settlement flow with controlled fixtures. Use `verify-receipt` to check a known Kite testnet transaction against expected payment terms. Use `compare` to compare a candidate simulation with a passing release baseline. The commands report results for CI.
 
 ## Kite ecosystem integration
 
@@ -93,6 +93,16 @@ node dist/src/cli.js simulate --suite examples/scenarios/core.json --format juni
 ```
 
 The core suite checks successful delivery, an upstream HTTP error, verification refusal, and settlement refusal. Each case checks the HTTP result and exact call sequence. The fixtures use local HTTP and need no keys or funds. CI downloads the toolchains and dependencies before running the simulations.
+
+## Compare two builds before release
+
+Save one JSON simulation report from a known passing build and another from the candidate of the same gateway, using the same suite and route. Reuse the passing report across candidate builds.
+
+```sh
+npm start -- compare --baseline baseline.json --candidate candidate.json
+```
+
+The command identifies failed scenarios and changes in observed HTTP status. A nonzero exit lets CI block the candidate or surface an invalid comparison. See the [CLI reference](docs/CLI.md#compare) for the report and exit codes.
 
 ## Check exit codes and report
 

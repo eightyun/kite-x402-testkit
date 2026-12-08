@@ -55,6 +55,22 @@ Settlement refusal must withhold protected data. It may include a failure receip
 
 Exit statuses are `0` for a passing suite, `1` for a failed run and `2` for invalid options or suite input.
 
+## `compare`
+
+```sh
+kite-x402-testkit compare --baseline baseline.json --candidate candidate.json
+```
+
+Capture both files with `simulate --format json`. Use the same gateway, protected route, scenario suite and Testkit version across the two builds. Use a trusted passing run as the baseline. The simulation v1 report does not identify the gateway build or route, so the release job must pair the reports correctly. Retain the candidate report even when its simulation exits with status 1.
+
+The command reads two local JSON reports of up to 64 KiB each. It matches scenarios by ID and requires the same IDs, modes and expected HTTP statuses. It reports a regression when a candidate scenario fails or its observed HTTP status changes, including changes between two allowed statuses. The JSON result uses `schemaVersion: 1` and `evidence: "simulation_comparison"`. Differences include the observed status and call sequence for both builds and the candidate's reason code.
+
+| Exit | Result                                                                              |
+| ---- | ----------------------------------------------------------------------------------- |
+| `0`  | All scenarios passed with the same observed HTTP statuses.                          |
+| `1`  | A candidate scenario failed or changed its observed HTTP status.                    |
+| `2`  | Input is invalid, the baseline failed, or the reports describe different scenarios. |
+
 ## `verify-receipt`
 
 ```sh

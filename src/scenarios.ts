@@ -23,7 +23,7 @@ export const expectedCalls = {
   "upstream-timeout": ["verify", "upstream"],
 } as const satisfies Record<string, readonly Operation[]>;
 
-function isMode(value: unknown): value is Mode {
+export function isMode(value: unknown): value is Mode {
   return typeof value === "string" && Object.hasOwn(expectedCalls, value);
 }
 
@@ -36,7 +36,7 @@ function isErrorStatus(value: unknown): value is number {
   );
 }
 
-function isExpectedStatus(
+export function isExpectedStatus(
   mode: Mode,
   value: unknown,
 ): value is number | number[] {
