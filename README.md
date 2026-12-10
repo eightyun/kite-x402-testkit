@@ -15,10 +15,10 @@ The simulation exercises a Kite testnet offer using a synthetic payment payload.
 
 ## Install the CLI package
 
-Download `kite-x402-testkit-1.0.0.tgz` from the GitHub release and install it with npm.
+Download `kite-x402-testkit-1.1.0.tgz` from the [v1.1.0 release](https://github.com/eightyun/kite-x402-testkit/releases/tag/v1.1.0) and install it with npm.
 
 ```sh
-npm install --global ./kite-x402-testkit-1.0.0.tgz
+npm install --global ./kite-x402-testkit-1.1.0.tgz
 kite-x402-testkit --help
 ```
 

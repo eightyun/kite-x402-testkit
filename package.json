@@ -1,6 +1,6 @@
 {
   "name": "kite-x402-testkit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "CLI for Kite x402 challenge checks, gateway simulations, and testnet receipt verification",
   "license": "Apache-2.0",
   "author": "eightyun",

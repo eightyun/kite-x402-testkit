@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 · 2026-12-10
 
 - Reconcile a bounded merchant request export against Kite testnet settlement receipts.
 - Add a deployment check that verifies expected Kite x402 terms across public GET routes and reports mismatches for release automation.
